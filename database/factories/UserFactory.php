@@ -21,10 +21,11 @@ class UserFactory extends Factory
 
     public function admin()
     {
-        return $this->state(function () {
-            return [
-                'role' => 'admin',
-            ];
-        });
+        return $this->state(fn () => ['role' => 'admin']);
+    }
+
+    public function agent()
+    {
+        return $this->state(fn () => ['role' => 'agent']);
     }
 }

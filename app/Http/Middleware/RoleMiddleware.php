@@ -13,11 +13,13 @@ class RoleMiddleware
      *
      * @param  \Closure(\Illuminate\Http\Request): (\Symfony\Component\HttpFoundation\Response)  $next
      */
-    public function handle($request, Closure $next, $role)
+    public function handle(Request $request, Closure $next, string ...$roles): Response
     {
-        if (!$request->user() || $request->user()->role !== $role) {
+        $user = $request->user();
+
+        if (!$user || !in_array($user->role, $roles, true)) {
             return response()->json([
-                'message' => 'Unauthorized'
+                'message' => 'Forbidden.'
             ], 403);
         }
 

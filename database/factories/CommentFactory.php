@@ -15,8 +15,14 @@ class CommentFactory extends Factory
     {
         return [
             'content' => $this->faker->sentence,
+            'is_internal' => false,
             'user_id' => User::factory(),
             'ticket_id' => Ticket::factory(),
         ];
+    }
+
+    public function internal()
+    {
+        return $this->state(fn () => ['is_internal' => true]);
     }
 }

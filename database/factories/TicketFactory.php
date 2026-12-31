@@ -13,15 +13,18 @@ class TicketFactory extends Factory
     public function definition()
     {
         return [
-            'title' => $this->faker->sentence,
+            'title' => $this->faker->sentence(4),
             'description' => $this->faker->paragraph,
             'status' => 'open',
-            'user_id' => User::factory(), // creates a user automatically
+            'priority' => $this->faker->randomElement(Ticket::PRIORITIES),
+            'category' => $this->faker->randomElement(Ticket::CATEGORIES),
+            'user_id' => User::factory(),
+            'assigned_to' => null,
         ];
     }
 
-    public function withStatus($status)
+    public function withStatus(string $status)
     {
-        return $this->state(fn() => ['status' => $status]);
+        return $this->state(fn () => ['status' => $status]);
     }
 }

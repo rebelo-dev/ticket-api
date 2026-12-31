@@ -15,8 +15,11 @@ return new class extends Migration
             $table->id();
             $table->string('title');
             $table->text('description');
-            $table->string('status')->default('open');
-            $table->foreignId('user_id')->nullable()->constrained()->nullOnDelete();
+            $table->string('status')->default('open'); // open | in_progress | closed
+            $table->string('priority')->default('medium'); // low | medium | high
+            $table->string('category')->default('other'); // account | network | software | hardware | other
+            $table->foreignId('user_id')->constrained()->cascadeOnDelete(); // requester
+            $table->foreignId('assigned_to')->nullable()->constrained('users')->nullOnDelete(); // agent
             $table->timestamps();
         });
     }

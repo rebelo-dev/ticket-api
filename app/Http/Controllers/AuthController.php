@@ -5,21 +5,22 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rule;
 
 class AuthController extends Controller
 {
     public function register(Request $request)
     {
-        $request->validate([
+        $validated = $request->validate([
             'name' => 'required|string|max:255',
-            'email' => 'required|email|unique:users',
-            'password' => 'required|min:6'
+            'email' => 'required|email|unique:users,email',
+            'password' => 'required|string|min:8'
         ]);
 
         $user = User::create([
-            'name' => $request->name,
-            'email' => $request->email,
-            'password' => Hash::make($request->password),
+            'name' => $validated['name'],
+            'email' => $validated['email'],
+            'password' => Hash::make($validated['password']),
             'role' => 'user'
         ]);
 
@@ -33,16 +34,16 @@ class AuthController extends Controller
 
     public function login(Request $request)
     {
-        $request->validate([
+        $credentials = $request->validate([
             'email' => 'required|email',
-            'password' => 'required'
+            'password' => 'required|string'
         ]);
 
-        $user = User::where('email', $request->email)->first();
+        $user = User::where('email', $credentials['email'])->first();
 
-        if (!$user || !Hash::check($request->password, $user->password)) {
+        if (!$user || !Hash::check($credentials['password'], $user->password)) {
             return response()->json([
-                'message' => 'Invalid credentials'
+                'message' => 'Invalid credentials.'
             ], 401);
         }
 
@@ -56,26 +57,33 @@ class AuthController extends Controller
 
     public function updateRole(Request $request, $id)
     {
-        $request->validate([
-            'role' => 'required|in:user,admin',
+        $validated = $request->validate([
+            'role' => ['required', Rule::in(['user', 'agent', 'admin'])],
         ]);
 
         $user = User::findOrFail($id);
-        $user->role = $request->role;
+
+        if ($request->user()->id === $user->id && $validated['role'] !== 'admin') {
+            return response()->json([
+                'message' => 'You cannot change your own admin role.'
+            ], 422);
+        }
+
+        $user->role = $validated['role'];
         $user->save();
 
         return response()->json([
-            'message' => 'User role updated successfully',
+            'message' => 'User role updated successfully.',
             'user' => $user
-        ], 200);
+        ]);
     }
 
     public function logout(Request $request)
     {
-        $request->user()->tokens()->delete();
+        $request->user()->currentAccessToken()->delete();
 
         return response()->json([
-            'message' => 'Logged out'
+            'message' => 'Logged out.'
         ]);
     }
 }

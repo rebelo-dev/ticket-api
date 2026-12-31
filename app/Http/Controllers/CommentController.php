@@ -2,71 +2,72 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
 use App\Models\Comment;
 use App\Models\Ticket;
-
-
+use Illuminate\Http\Request;
 
 class CommentController extends Controller
 {
-
-    // Index: list comments for a ticket
-    public function index(Request $request, $ticketId)
+    public function index(Request $request, Ticket $ticket)
     {
-        $ticket = Ticket::findOrFail($ticketId);
+        $this->authorizeTicketView($request, $ticket);
 
-        $query = $ticket->comments()->with('user');
+        $query = $ticket->comments()->with('user:id,name,email,role')->latest();
 
-        if ($request->user()->role !== 'admin') {
-            $query->where('user_id', $request->user()->id);
+        if (!$request->user()->isStaff()) {
+            $query->where('is_internal', false);
         }
 
         return $query->get();
     }
-    // Store: user can only comment on own ticket, admin can comment anywhere
-    public function store(Request $request, $ticketId)
+
+    public function store(Request $request, Ticket $ticket)
     {
-        $ticket = Ticket::findOrFail($ticketId);
+        $this->authorizeTicketView($request, $ticket);
 
-        if ($request->user()->role !== 'admin' && $ticket->user_id !== $request->user()->id) {
-            return response()->json(['message' => 'Forbidden'], 403);
-        }
-
-        $request->validate([
-            'content' => 'required|string'
+        $validated = $request->validate([
+            'content' => 'required|string|max:5000',
+            'is_internal' => 'sometimes|boolean',
         ]);
+
+        $isInternal = $request->user()->isStaff() ? (bool) ($validated['is_internal'] ?? false) : false;
 
         $comment = Comment::create([
-            'content' => $request->content,
+            'content' => $validated['content'],
+            'is_internal' => $isInternal,
             'user_id' => $request->user()->id,
-            'ticket_id' => $ticketId
+            'ticket_id' => $ticket->id,
         ]);
 
-        return response()->json($comment, 201);
+        return response()->json($comment->load('user:id,name,email,role'), 201);
     }
 
-
-
-    // Show: get a comment
-    public function show(Request $request, $id)
+    public function show(Request $request, Comment $comment)
     {
-        $comment = Comment::with('user')->findOrFail($id);
+        $comment->load(['user:id,name,email,role', 'ticket']);
 
-        if ($request->user()->role !== 'admin' && $comment->user_id !== $request->user()->id) {
-            return response()->json(['message' => 'Forbidden'], 403);
+        $this->authorizeTicketView($request, $comment->ticket);
+
+        if ($comment->is_internal && !$request->user()->isStaff()) {
+            abort(403, 'Forbidden.');
         }
 
         return $comment;
     }
 
-    // No update method — users/admin cannot edit comments
-
-
-    // Destroy: only admin can delete
-    public function destroy(Request $request, $id)
+    public function destroy(Request $request, Comment $comment)
     {
-        Comment::destroy($id);
-        return response()->json(['message' => 'Deleted']);
+        $comment->delete();
+
+        return response()->json(['message' => 'Deleted.']);
+    }
+
+    private function authorizeTicketView(Request $request, Ticket $ticket): void
+    {
+        if ($request->user()->isStaff()) {
+            return;
+        }
+
+        abort_if($ticket->user_id !== $request->user()->id, 403, 'Forbidden.');
     }
 }

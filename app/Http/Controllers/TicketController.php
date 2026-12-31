@@ -2,74 +2,125 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
 use App\Models\Ticket;
-
+use App\Models\User;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class TicketController extends Controller
 {
-    // Index: list tickets
     public function index(Request $request)
     {
-        $query = Ticket::with('comments.user');
+        $query = Ticket::query()->with(['user:id,name,email,role', 'assignee:id,name,email,role'])
+            ->latest();
 
-        if ($request->user()->role !== 'admin') {
+        if (!$request->user()->isStaff()) {
             $query->where('user_id', $request->user()->id);
         }
 
-        return $query->get();
+        if ($request->filled('status')) {
+            $query->where('status', $request->string('status'));
+        }
+
+        if ($request->filled('priority')) {
+            $query->where('priority', $request->string('priority'));
+        }
+
+        if ($request->filled('category')) {
+            $query->where('category', $request->string('category'));
+        }
+
+        if ($request->filled('assigned_to') && $request->user()->isStaff()) {
+            if ($request->assigned_to === 'unassigned') {
+                $query->whereNull('assigned_to');
+            } elseif ($request->assigned_to === 'me') {
+                $query->where('assigned_to', $request->user()->id);
+            }
+        }
+
+        return $query->paginate(15);
     }
 
-    // Store: create a ticket
     public function store(Request $request)
     {
-        $request->validate([
-            'title' => 'required|string',
-            'description' => 'required|string'
+        $validated = $request->validate([
+            'title' => 'required|string|max:255',
+            'description' => 'required|string',
+            'priority' => ['nullable', Rule::in(Ticket::PRIORITIES)],
+            'category' => ['nullable', Rule::in(Ticket::CATEGORIES)],
         ]);
 
         $ticket = Ticket::create([
-            'title' => $request->title,
-            'description' => $request->description,
-            'user_id' => $request->user()->id
+            'title' => $validated['title'],
+            'description' => $validated['description'],
+            'priority' => $validated['priority'] ?? 'medium',
+            'category' => $validated['category'] ?? 'other',
+            'status' => 'open',
+            'user_id' => $request->user()->id,
         ]);
 
-        return response()->json($ticket, 201);
+        return response()->json($ticket->load(['user:id,name,email,role', 'assignee:id,name,email,role']), 201);
     }
 
-    // Show: show a ticket
-    public function show(Request $request, $id)
+    public function show(Request $request, Ticket $ticket)
     {
-        $ticket = Ticket::with('comments.user')->findOrFail($id);
+        $this->authorizeTicketView($request, $ticket);
 
-        if ($request->user()->role !== 'admin' && $ticket->user_id !== $request->user()->id) {
-            return response()->json(['message' => 'Forbidden'], 403);
+        $ticket->load(['user:id,name,email,role', 'assignee:id,name,email,role']);
+
+        $commentsQuery = $ticket->comments()->with('user:id,name,email,role')->latest();
+        if (!$request->user()->isStaff()) {
+            $commentsQuery->where('is_internal', false);
         }
+
+        $ticket->setRelation('comments', $commentsQuery->get());
 
         return $ticket;
     }
 
-    // Update: only for admin, change status
-    public function update(Request $request, $id)
+    public function update(Request $request, Ticket $ticket)
     {
-        if ($request->user()->role !== 'admin') {
-            return response()->json(['message' => 'Forbidden'], 403);
+        if (!$request->user()->isStaff()) {
+            return response()->json(['message' => 'Forbidden.'], 403);
         }
 
-        $request->validate([
-            'status' => 'required|in:open,wip,closed'
+        $validated = $request->validate([
+            'status' => ['sometimes', 'required', Rule::in(Ticket::STATUSES)],
+            'priority' => ['sometimes', 'required', Rule::in(Ticket::PRIORITIES)],
+            'category' => ['sometimes', 'required', Rule::in(Ticket::CATEGORIES)],
+            'assigned_to' => ['sometimes', 'nullable', 'integer', 'exists:users,id'],
+            'title' => ['sometimes', 'required', 'string', 'max:255'],
+            'description' => ['sometimes', 'required', 'string'],
         ]);
 
-        $ticket = Ticket::findOrFail($id);
-        $ticket->update(['status' => $request->status]);
+        if (array_key_exists('assigned_to', $validated) && $validated['assigned_to'] !== null) {
+            $assignee = User::find($validated['assigned_to']);
+            if (!$assignee || !$assignee->isStaff()) {
+                return response()->json([
+                    'message' => 'Assigned user must be an agent or admin.'
+                ], 422);
+            }
+        }
 
-        return $ticket;
+        $ticket->fill($validated);
+        $ticket->save();
+
+        return $ticket->load(['user:id,name,email,role', 'assignee:id,name,email,role']);
     }
 
-    // Destroy: only admin can delete
-    public function destroy(Request $request, $id)
+    public function destroy(Request $request, Ticket $ticket)
     {
-        Ticket::destroy($id);
-        return response()->json(['message' => 'Deleted'], 200);
+        $ticket->delete();
+
+        return response()->json(['message' => 'Deleted.']);
+    }
+
+    private function authorizeTicketView(Request $request, Ticket $ticket): void
+    {
+        if ($request->user()->isStaff()) {
+            return;
+        }
+
+        abort_if($ticket->user_id !== $request->user()->id, 403, 'Forbidden.');
     }
 }
