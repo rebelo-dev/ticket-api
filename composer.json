@@ -1,8 +1,11 @@
 {
-    "name": "laravel/laravel",
+    "name": "rebelo-dev/ticket-api",
     "type": "project",
-    "description": "The skeleton application for the Laravel framework.",
-    "keywords": ["laravel", "framework"],
+    "description": "A simple Laravel support ticket API + web UI (portfolio project).",
+    "keywords": [
+        "laravel",
+        "framework"
+    ],
     "license": "MIT",
     "require": {
         "php": "^8.1",
