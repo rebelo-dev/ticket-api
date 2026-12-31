@@ -2,10 +2,10 @@
 
 namespace Tests\Feature;
 
-use Tests\TestCase;
-use App\Models\User;
 use App\Models\Ticket;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
 
 class TicketTest extends TestCase
 {
@@ -18,12 +18,17 @@ class TicketTest extends TestCase
         $response = $this->actingAs($user, 'sanctum')->postJson('/api/tickets', [
             'title' => 'My Ticket',
             'description' => 'Ticket description',
+            'priority' => 'high',
+            'category' => 'software',
         ]);
 
         $response->assertStatus(201)
             ->assertJson([
                 'title' => 'My Ticket',
                 'description' => 'Ticket description',
+                'priority' => 'high',
+                'category' => 'software',
+                'status' => 'open',
                 'user_id' => $user->id,
             ]);
     }
@@ -39,7 +44,7 @@ class TicketTest extends TestCase
         $response = $this->actingAs($user, 'sanctum')->getJson('/api/tickets');
 
         $response->assertStatus(200)
-            ->assertJsonCount(1);
+            ->assertJsonCount(1, 'data');
     }
 
     public function test_admin_can_see_all_tickets()
@@ -50,19 +55,49 @@ class TicketTest extends TestCase
         $response = $this->actingAs($admin, 'sanctum')->getJson('/api/tickets');
 
         $response->assertStatus(200)
-            ->assertJsonCount(3);
+            ->assertJsonCount(3, 'data');
     }
 
-    public function test_admin_can_update_ticket_status()
+    public function test_agent_can_update_ticket_status_and_assignment()
     {
-        $admin = User::factory()->admin()->create();
+        $agent = User::factory()->agent()->create();
         $ticket = Ticket::factory()->create(['status' => 'open']);
 
-        $response = $this->actingAs($admin, 'sanctum')->patchJson("/api/tickets/{$ticket->id}", [
-            'status' => 'wip',
+        $response = $this->actingAs($agent, 'sanctum')->patchJson("/api/tickets/{$ticket->id}", [
+            'status' => 'in_progress',
+            'priority' => 'high',
+            'assigned_to' => $agent->id,
         ]);
 
         $response->assertStatus(200)
-            ->assertJson(['status' => 'wip']);
+            ->assertJson([
+                'status' => 'in_progress',
+                'priority' => 'high',
+                'assigned_to' => $agent->id,
+            ]);
+    }
+
+    public function test_user_cannot_update_ticket()
+    {
+        $user = User::factory()->create();
+        $ticket = Ticket::factory()->create(['user_id' => $user->id, 'status' => 'open']);
+
+        $response = $this->actingAs($user, 'sanctum')->patchJson("/api/tickets/{$ticket->id}", [
+            'status' => 'closed',
+        ]);
+
+        $response->assertStatus(403);
+    }
+
+    public function test_tickets_can_be_filtered()
+    {
+        $admin = User::factory()->admin()->create();
+        Ticket::factory()->create(['status' => 'open', 'priority' => 'high']);
+        Ticket::factory()->create(['status' => 'closed', 'priority' => 'low']);
+
+        $response = $this->actingAs($admin, 'sanctum')->getJson('/api/tickets?status=open&priority=high');
+
+        $response->assertStatus(200)
+            ->assertJsonCount(1, 'data');
     }
 }

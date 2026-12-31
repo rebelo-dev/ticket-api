@@ -2,9 +2,10 @@
 
 namespace Tests\Feature;
 
-use Tests\TestCase;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Laravel\Sanctum\Sanctum;
+use Tests\TestCase;
 
 class AuthTest extends TestCase
 {
@@ -24,7 +25,7 @@ class AuthTest extends TestCase
                 'token',
             ]);
 
-        $this->assertDatabaseHas('users', ['email' => 'test@example.com']);
+        $this->assertDatabaseHas('users', ['email' => 'test@example.com', 'role' => 'user']);
     }
 
     public function test_user_can_login_and_receive_token()
@@ -53,24 +54,29 @@ class AuthTest extends TestCase
         ]);
 
         $response->assertStatus(401)
-            ->assertJson(['message' => 'Invalid credentials']);
+            ->assertJson(['message' => 'Invalid credentials.']);
     }
 
     public function test_unauthenticated_user_cannot_access_tickets()
     {
         $response = $this->getJson('/api/tickets');
 
-        $response->assertStatus(401);
+        $response->assertStatus(401)
+            ->assertJson(['message' => 'Unauthenticated.']);
     }
 
-    public function test_user_can_logout()
+    public function test_user_can_logout_and_token_is_revoked()
     {
         $user = User::factory()->create();
+        $token = $user->createToken('auth_token')->plainTextToken;
 
-        $response = $this->actingAs($user, 'sanctum')->postJson('/api/logout');
+        $response = $this->withHeader('Authorization', 'Bearer '.$token)
+            ->postJson('/api/logout');
 
         $response->assertStatus(200)
-            ->assertJson(['message' => 'Logged out']);
+            ->assertJson(['message' => 'Logged out.']);
+
+        $this->assertDatabaseCount('personal_access_tokens', 0);
     }
 
     public function test_admin_can_update_user_role()
@@ -79,15 +85,15 @@ class AuthTest extends TestCase
         $user   = User::factory()->create();
 
         $response = $this->actingAs($admin, 'sanctum')->patchJson("/api/users/{$user->id}/role", [
-            'role' => 'admin',
+            'role' => 'agent',
         ]);
 
         $response->assertStatus(200)
-            ->assertJson(['message' => 'User role updated successfully']);
+            ->assertJson(['message' => 'User role updated successfully.']);
 
         $this->assertDatabaseHas('users', [
             'id'   => $user->id,
-            'role' => 'admin',
+            'role' => 'agent',
         ]);
     }
 
