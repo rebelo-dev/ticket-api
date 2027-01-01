@@ -4,6 +4,20 @@ A small Laravel ticketing system built as a junior portfolio project. It include
 
 The UI is in **Portuguese (pt-PT)** by default, with a **PT/EN toggle**.
 
+## Screenshots
+
+**Kanban board**, as seen by an L1 agent:
+
+![Kanban board with open, in progress and closed tickets](docs/screenshots/board.png)
+
+**Assume or escalate** a ticket (L1 agent):
+
+![Ticket page with the assume and escalate buttons](docs/screenshots/ticket-actions.png)
+
+**Escalated ticket** with its assumption history (L2 admin):
+
+![L2 ticket page with comments and assumption history](docs/screenshots/ticket-history.png)
+
 ## What it does
 
 - Public **kanban board** home page (Open / In Progress / Closed) so anyone can browse tickets quickly.
