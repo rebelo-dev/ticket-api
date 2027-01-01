@@ -59,8 +59,10 @@ class DatabaseSeeder extends Seeder
                 'status' => 'open',
                 'priority' => 'medium',
                 'category' => 'network',
+                'support_level' => 'l2',
                 'user_id' => $user->id,
-                'assigned_to' => $agent->id,
+                'assigned_to' => null,
+                'escalated_by' => $agent->id,
             ],
             [
                 'title' => 'Password reset request',
@@ -86,8 +88,10 @@ class DatabaseSeeder extends Seeder
                 'status' => 'in_progress',
                 'priority' => 'medium',
                 'category' => 'software',
+                'support_level' => 'l2',
                 'user_id' => $user->id,
                 'assigned_to' => $admin->id,
+                'escalated_by' => $agent->id,
             ],
             [
                 'title' => 'Need access to shared mailbox',
@@ -104,6 +108,11 @@ class DatabaseSeeder extends Seeder
         foreach ($tickets as $data) {
             $created[] = Ticket::create($data);
         }
+
+        foreach ([0, 1, 2, 4] as $i) {
+            $created[$i]->assumptions()->create(['user_id' => $agent->id, 'support_level' => 'l1']);
+        }
+        $created[4]->assumptions()->create(['user_id' => $admin->id, 'support_level' => 'l2']);
 
         Comment::create([
             'ticket_id' => $created[0]->id,

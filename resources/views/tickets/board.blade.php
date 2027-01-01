@@ -1,24 +1,6 @@
 @extends('layouts.app')
 
 @section('content')
-<div class="py-3 py-md-4 mb-3">
-    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-end gap-3">
-        <div>
-            <span class="badge text-bg-light border mb-2">{{ __('Recruiter-friendly demo') }}</span>
-            <h1 class="display-6 fw-semibold mb-2">{{ __('Support Desk') }}</h1>
-            <p class="text-muted mb-0">
-                {{ __('Browse tickets as a kanban board. Login only when you want to create or manage tickets.') }}
-            </p>
-        </div>
-        <div class="d-flex gap-2">
-            <a href="{{ route('tickets.create') }}" class="btn btn-primary">{{ __('New ticket') }}</a>
-            @guest
-                <a href="{{ route('login') }}" class="btn btn-outline-secondary">{{ __('Login') }}</a>
-            @endguest
-        </div>
-    </div>
-</div>
-
 <div class="row g-3 mb-4">
     <div class="col-6 col-md-3">
         <div class="card"><div class="card-body py-3">
@@ -49,11 +31,14 @@
 <div class="card mb-4">
     <div class="card-body">
         <form method="GET" action="{{ route('home') }}" class="row g-2 align-items-end">
-            <div class="col-md-4">
+            @if (request('assigned_to'))
+                <input type="hidden" name="assigned_to" value="{{ request('assigned_to') }}">
+            @endif
+            <div class="col-md-3">
                 <label class="form-label">{{ __('Search') }}</label>
                 <input type="text" name="search" class="form-control" value="{{ request('search') }}" placeholder="{{ __('Search tickets...') }}">
             </div>
-            <div class="col-md-3">
+            <div class="col-md-2">
                 <label class="form-label">{{ __('Priority') }}</label>
                 <select name="priority" class="form-select">
                     <option value="">{{ __('All') }}</option>
@@ -62,12 +47,21 @@
                     @endforeach
                 </select>
             </div>
-            <div class="col-md-3">
+            <div class="col-md-2">
                 <label class="form-label">{{ __('Category') }}</label>
                 <select name="category" class="form-select">
                     <option value="">{{ __('All') }}</option>
                     @foreach ($categories as $category)
                         <option value="{{ $category }}" @selected(request('category') === $category)>{{ __(ucfirst($category)) }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">{{ __('Support level') }}</label>
+                <select name="support_level" class="form-select">
+                    <option value="">{{ __('All') }}</option>
+                    @foreach ($supportLevels as $level)
+                        <option value="{{ $level }}" @selected(request('support_level') === $level)>{{ strtoupper($level) }}</option>
                     @endforeach
                 </select>
             </div>
@@ -107,6 +101,7 @@
                                     <div class="small text-muted mb-2">{{ \Illuminate\Support\Str::limit($ticket->description, 90) }}</div>
                                     <div class="d-flex flex-wrap gap-2 mb-2">
                                         <span class="badge text-bg-light border">{{ __(ucfirst($ticket->category)) }}</span>
+                                        <span class="badge text-bg-light border">{{ strtoupper($ticket->support_level) }}</span>
                                     </div>
                                     <div class="small text-muted d-flex justify-content-between gap-2">
                                         <span>{{ $ticket->assignee?->name ?? __('Unassigned') }}</span>

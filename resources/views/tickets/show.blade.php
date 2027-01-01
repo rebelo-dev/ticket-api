@@ -17,6 +17,7 @@
                             <span class="badge badge-status-{{ $ticket->status }}">{{ __($ticket->status === 'in_progress' ? 'In progress' : ucfirst($ticket->status)) }}</span>
                             <span class="badge badge-priority-{{ $ticket->priority }}">{{ __(ucfirst($ticket->priority)) }}</span>
                             <span class="badge text-bg-light border">{{ __(ucfirst($ticket->category)) }}</span>
+                            <span class="badge text-bg-light border">{{ strtoupper($ticket->support_level) }}</span>
                         </div>
                     </div>
                 </div>
@@ -34,7 +35,7 @@
                         <div class="d-flex justify-content-between align-items-center mb-2 gap-2">
                             <div class="small">
                                 <strong>{{ $comment->user?->name ?? 'Unknown user' }}</strong>
-                                <span class="text-muted">· {{ $comment->user?->role }}</span>
+                                <span class="text-muted">· {{ $comment->user?->roleLabel() }}</span>
                                 @if ($comment->is_internal)
                                     <span class="badge text-bg-warning ms-2">{{ __('Internal note') }}</span>
                                 @endif
@@ -91,11 +92,21 @@
                     <dt class="col-5 text-muted">{{ __('Requester') }}</dt>
                     <dd class="col-7">{{ $ticket->user?->name ?? '—' }}</dd>
 
-                    <dt class="col-5 text-muted">{{ __('Email') }}</dt>
-                    <dd class="col-7">{{ $ticket->user?->email ?? '—' }}</dd>
+                    @auth
+                        <dt class="col-5 text-muted">{{ __('Email') }}</dt>
+                        <dd class="col-7">{{ $ticket->user?->email ?? '—' }}</dd>
+                    @endauth
+
+                    <dt class="col-5 text-muted">{{ __('Support level') }}</dt>
+                    <dd class="col-7">{{ strtoupper($ticket->support_level) }}</dd>
 
                     <dt class="col-5 text-muted">{{ __('Assigned to') }}</dt>
                     <dd class="col-7">{{ $ticket->assignee?->name ?? __('Unassigned') }}</dd>
+
+                    @if ($ticket->escalated_by)
+                        <dt class="col-5 text-muted">{{ __('Escalated by') }}</dt>
+                        <dd class="col-7">{{ $ticket->escalatedBy?->name ?? '—' }}</dd>
+                    @endif
 
                     <dt class="col-5 text-muted">{{ __('Created') }}</dt>
                     <dd class="col-7">{{ $ticket->created_at->format('d/m/Y H:i') }}</dd>
@@ -107,7 +118,37 @@
         </div>
 
         @auth
+            @can('assume', $ticket)
+                <form method="POST" action="{{ route('tickets.assume', $ticket) }}" class="mb-3">
+                    @csrf
+                    <button type="submit" class="btn btn-primary w-100">{{ __('Assume ticket') }}</button>
+                </form>
+            @endcan
+
+            @can('escalate', $ticket)
+                <form method="POST" action="{{ route('tickets.escalate', $ticket) }}" class="mb-3">
+                    @csrf
+                    <button type="submit" class="btn btn-outline-danger w-100">{{ __('Escalate to L2') }}</button>
+                </form>
+            @endcan
+
             @if (auth()->user()->isStaff())
+                <div class="card mb-4">
+                    <div class="card-body p-4">
+                        <h2 class="h6 mb-3">{{ __('Assumption history') }}</h2>
+                        @forelse ($ticket->assumptions as $assumption)
+                            <div class="d-flex justify-content-between gap-2 small mb-1">
+                                <span>{{ $assumption->user->name }} <span class="badge text-bg-light border">{{ strtoupper($assumption->support_level) }}</span></span>
+                                <span class="text-muted">{{ $assumption->created_at->format('d/m/Y H:i') }}</span>
+                            </div>
+                        @empty
+                            <p class="text-muted small mb-0">{{ __('Not assumed yet.') }}</p>
+                        @endforelse
+                    </div>
+                </div>
+            @endif
+
+            @can('update', $ticket)
                 <div class="card">
                     <div class="card-body p-4">
                         <h2 class="h6 mb-3">{{ __('Update ticket') }}</h2>
@@ -144,23 +185,11 @@
                                 </select>
                             </div>
 
-                            <div class="mb-3">
-                                <label class="form-label">{{ __('Assigned to') }}</label>
-                                <select name="assigned_to" class="form-select">
-                                    <option value="">{{ __('Unassigned') }}</option>
-                                    @foreach ($agents as $agent)
-                                        <option value="{{ $agent->id }}" @selected((string) old('assigned_to', $ticket->assigned_to) === (string) $agent->id)>
-                                            {{ $agent->name }} ({{ $agent->role }})
-                                        </option>
-                                    @endforeach
-                                </select>
-                            </div>
-
                             <button type="submit" class="btn btn-outline-primary w-100">{{ __('Save changes') }}</button>
                         </form>
                     </div>
                 </div>
-            @endif
+            @endcan
         @endauth
     </div>
 </div>

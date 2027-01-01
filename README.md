@@ -7,9 +7,10 @@ The UI is in **Portuguese (pt-PT)** by default, with a **PT/EN toggle**.
 ## What it does
 
 - Public **kanban board** home page (Open / In Progress / Closed) so anyone can browse tickets quickly.
-- Login required only for actions (create ticket, reply, update status/assignment). Includes one-click demo logins.
+- Login required only for actions (create ticket, reply, assume, escalate, update). Includes one-click demo logins, also in the navbar to switch accounts without logging out.
 - Authentication (register/login/logout) with Laravel Sanctum for API clients.
-- Role-based access control: `user` (requester), `agent` (support), `admin`.
+- Role-based access control: `user` (requester), `agent` (L1 support), `admin` (L2 support).
+- **L1/L2 workflow**: staff assume tickets, agents escalate them to L2, and every assumption is kept in a staff-only history.
 - Ticket CRUD with status, priority, category, requester, and assignee.
 - Public replies and **internal notes** (internal notes are visible only to agents/admins).
 - Ticket filtering/search and kanban view.
@@ -24,7 +25,7 @@ The UI is in **Portuguese (pt-PT)** by default, with a **PT/EN toggle**.
 - Laravel Sanctum (API auth)
 - Blade + Bootstrap CDN (simple web UI)
 
-## Database schema (3 tables)
+## Database schema (4 tables)
 
 ```text
 users                         tickets                                     comments
@@ -36,27 +37,45 @@ password                      status (open|in_progress|closed)            user_i
 role (user|agent|admin)       priority (low|medium|high)                  ticket_id -> tickets.id
 timestamps                    category (account|network|software|         timestamps
                               hardware|other)
-                              user_id     -> users.id (requester)
-                              assigned_to -> users.id (agent/admin, nullable)
+                              support_level (l1|l2)
+                              user_id      -> users.id (requester)
+                              assigned_to  -> users.id (agent/admin, nullable)
+                              escalated_by -> users.id (agent, nullable)
                               timestamps
+
+ticket_assumptions
+------------------
+id
+ticket_id -> tickets.id
+user_id   -> users.id
+support_level (l1|l2)
+timestamps
 ```
 
 Notes:
 - `user_id` is the requester who opened the ticket.
-- `assigned_to` is the support agent/admin handling the ticket (can be `null`).
+- `assigned_to` is the support agent/admin handling the ticket (can be `null`). It is set by assuming the ticket, never by hand.
+- New tickets start at L1 and unassigned. Assuming a ticket does not change its status.
+- A ticket can only be `in_progress` while someone is assigned to it.
+- Escalating moves the ticket to L2, clears `assigned_to`, records `escalated_by` and sets the status back to `open`. It cannot be undone.
+- Closed tickets cannot be assumed or escalated; reopen them first.
+- Requester emails are hidden from visitors who are not logged in.
 
 ## Roles and permissions
 
-| Action | user | agent | admin |
+| Action | user | agent (L1) | admin (L2) |
 |---|---:|---:|---:|
 | Register / login / logout | Yes | Yes | Yes |
 | Create ticket | Yes | Yes | Yes |
 | View own tickets | Yes | Yes | Yes |
-| View all tickets | No | Yes | Yes |
+| View all tickets | No | L1 + L2 they escalated | Yes |
 | Comment/reply on accessible ticket | Yes (public only) | Yes | Yes |
 | Create internal note (`is_internal=true`) | No (forced to false) | Yes | Yes |
 | View internal notes | No | Yes | Yes |
-| Update ticket status/priority/category/assignee | No | Yes | Yes |
+| Assume ticket | No | L1 only | Yes |
+| Escalate ticket to L2 | No | L1 only | No |
+| View assumption history | No | Yes | Yes |
+| Update ticket status/priority/category | No | L1 only | Yes |
 | Delete tickets/comments | No | No | Yes |
 | Change user roles | No | No | Yes |
 
@@ -102,16 +121,18 @@ Open: http://127.0.0.1:8000
 
 | Role | Email | Password |
 |---|---|---|
-| Admin | `admin@test.com` | `password` |
-| Agent | `agent@test.com` | `password` |
+| Admin (L2) | `admin@test.com` | `password` |
+| Agent (L1) | `agent@test.com` | `password` |
 | User | `user@test.com` | `password` |
 
 ## Web UI
 
-- `GET /` - public kanban board (tickets by status)
+- `GET /` - public kanban board (tickets by status); logged-in users see the tickets they have access to
+- `GET /?assigned_to=me` - tickets assumed by the logged-in agent/admin
+- `GET /?assigned_to=unassigned` - open tickets the logged-in agent/admin can assume
 - `GET /login` - login page (with one-click demo accounts)
 - `GET /tickets/create` - create ticket form (requires login)
-- `GET /tickets/{id}` - ticket details, comments, internal notes, agent update form
+- `GET /tickets/{id}` - ticket details, comments, internal notes, assume/escalate buttons, assumption history, update form
 - `GET /lang/{pt|en}` - switch UI language
 
 ## API endpoints
@@ -122,7 +143,7 @@ Open: http://127.0.0.1:8000
 
 ### Authenticated (`Authorization: Bearer <token>`)
 - `POST /api/logout`
-- `GET /api/tickets` (supports `status`, `priority`, `category` filters)
+- `GET /api/tickets` (supports `status`, `priority`, `category`, `support_level` and `assigned_to=me|unassigned` filters)
 - `POST /api/tickets`
 - `GET /api/tickets/{ticket}`
 - `GET /api/tickets/{ticket}/comments`
@@ -130,7 +151,9 @@ Open: http://127.0.0.1:8000
 - `GET /api/comments/{comment}`
 
 ### Agent/Admin only
-- `PATCH /api/tickets/{ticket}` (`status`, `priority`, `category`, `assigned_to`)
+- `PATCH /api/tickets/{ticket}` (`status`, `priority`, `category`, `title`, `description`)
+- `POST /api/tickets/{ticket}/assume`
+- `POST /api/tickets/{ticket}/escalate` (agent only)
 
 ### Admin only
 - `PATCH /api/users/{id}/role`

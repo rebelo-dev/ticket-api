@@ -10,7 +10,7 @@ class CommentController extends Controller
 {
     public function index(Request $request, Ticket $ticket)
     {
-        $this->authorizeTicketView($request, $ticket);
+        $this->authorize('view', $ticket);
 
         $query = $ticket->comments()->with('user:id,name,email,role')->latest();
 
@@ -23,7 +23,7 @@ class CommentController extends Controller
 
     public function store(Request $request, Ticket $ticket)
     {
-        $this->authorizeTicketView($request, $ticket);
+        $this->authorize('view', $ticket);
 
         $validated = $request->validate([
             'content' => 'required|string|max:5000',
@@ -46,7 +46,7 @@ class CommentController extends Controller
     {
         $comment->load(['user:id,name,email,role', 'ticket']);
 
-        $this->authorizeTicketView($request, $comment->ticket);
+        $this->authorize('view', $comment->ticket);
 
         if ($comment->is_internal && !$request->user()->isStaff()) {
             abort(403, 'Forbidden.');
@@ -60,14 +60,5 @@ class CommentController extends Controller
         $comment->delete();
 
         return response()->json(['message' => 'Deleted.']);
-    }
-
-    private function authorizeTicketView(Request $request, Ticket $ticket): void
-    {
-        if ($request->user()->isStaff()) {
-            return;
-        }
-
-        abort_if($ticket->user_id !== $request->user()->id, 403, 'Forbidden.');
     }
 }

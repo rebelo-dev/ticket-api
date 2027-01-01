@@ -48,11 +48,6 @@ class User extends Authenticatable
         return $this->hasMany(Ticket::class);
     }
 
-    public function assignedTickets()
-    {
-        return $this->hasMany(Ticket::class, 'assigned_to');
-    }
-
     public function comments()
     {
         return $this->hasMany(Comment::class);
@@ -71,5 +66,10 @@ class User extends Authenticatable
     public function isStaff(): bool
     {
         return in_array($this->role, ['agent', 'admin'], true);
+    }
+
+    public function roleLabel(): string
+    {
+        return ['agent' => 'L1', 'admin' => 'L2'][$this->role] ?? $this->role;
     }
 }

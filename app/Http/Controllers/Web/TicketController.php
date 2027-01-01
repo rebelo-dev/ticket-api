@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Web;
 use App\Http\Controllers\Controller;
 use App\Models\Comment;
 use App\Models\Ticket;
-use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -13,8 +12,18 @@ class TicketController extends Controller
 {
     public function board(Request $request)
     {
-        $query = Ticket::query()->with(['user', 'assignee'])->latest();
+        $user = $request->user();
+        $query = Ticket::visibleTo($user)->with(['user', 'assignee'])->latest();
 
+        if ($user?->isStaff() && $request->query('assigned_to') === 'me') {
+            $query->where('assigned_to', $user->id);
+        }
+        if ($user?->isStaff() && $request->query('assigned_to') === 'unassigned') {
+            $query->availableTo($user);
+        }
+        if ($request->filled('support_level')) {
+            $query->where('support_level', $request->string('support_level'));
+        }
         if ($request->filled('priority')) {
             $query->where('priority', $request->string('priority'));
         }
@@ -49,6 +58,7 @@ class TicketController extends Controller
             'stats' => $stats,
             'priorities' => Ticket::PRIORITIES,
             'categories' => Ticket::CATEGORIES,
+            'supportLevels' => Ticket::SUPPORT_LEVELS,
         ]);
     }
 
@@ -84,6 +94,7 @@ class TicketController extends Controller
     public function show(Request $request, Ticket $ticket)
     {
         $user = $request->user();
+        $this->authorize('view', $ticket);
 
         $commentsQuery = $ticket->comments()->with('user')->oldest();
         if (!$user || !$user->isStaff()) {
@@ -91,13 +102,13 @@ class TicketController extends Controller
         }
 
         $ticket->load(['user', 'assignee']);
-
-        $agents = User::whereIn('role', ['agent', 'admin'])->orderBy('name')->get();
+        if ($user && $user->isStaff()) {
+            $ticket->load('assumptions.user');
+        }
 
         return view('tickets.show', [
             'ticket' => $ticket,
             'comments' => $commentsQuery->get(),
-            'agents' => $agents,
             'statuses' => Ticket::STATUSES,
             'priorities' => Ticket::PRIORITIES,
             'categories' => Ticket::CATEGORIES,
@@ -106,25 +117,16 @@ class TicketController extends Controller
 
     public function update(Request $request, Ticket $ticket)
     {
-        $user = $request->user();
-        if (!$user || !$user->isStaff()) {
-            abort(403);
-        }
+        $this->authorize('update', $ticket);
 
         $validated = $request->validate([
             'status' => ['required', Rule::in(Ticket::STATUSES)],
             'priority' => ['required', Rule::in(Ticket::PRIORITIES)],
             'category' => ['required', Rule::in(Ticket::CATEGORIES)],
-            'assigned_to' => ['nullable', 'integer', 'exists:users,id'],
         ]);
 
-        if (!empty($validated['assigned_to'])) {
-            $assignee = User::find($validated['assigned_to']);
-            if (!$assignee || !$assignee->isStaff()) {
-                return back()->withErrors(['assigned_to' => __('Assigned user must be an agent or admin.')]);
-            }
-        } else {
-            $validated['assigned_to'] = null;
+        if ($validated['status'] === 'in_progress' && $ticket->assigned_to === null) {
+            return back()->withErrors(['status' => __('A ticket must be assumed before being set to in progress.')]);
         }
 
         $ticket->update($validated);
@@ -132,16 +134,28 @@ class TicketController extends Controller
         return back()->with('success', __('Ticket updated.'));
     }
 
+    public function assume(Request $request, Ticket $ticket)
+    {
+        $this->authorize('assume', $ticket);
+
+        $ticket->assumeBy($request->user());
+
+        return back()->with('success', __('Ticket assumed.'));
+    }
+
+    public function escalate(Request $request, Ticket $ticket)
+    {
+        $this->authorize('escalate', $ticket);
+
+        $ticket->escalateBy($request->user());
+
+        return back()->with('success', __('Ticket escalated to L2.'));
+    }
+
     public function storeComment(Request $request, Ticket $ticket)
     {
         $user = $request->user();
-        if (!$user) {
-            return redirect()->route('login');
-        }
-
-        if (!$user->isStaff() && $ticket->user_id !== $user->id) {
-            abort(403);
-        }
+        $this->authorize('view', $ticket);
 
         $validated = $request->validate([
             'content' => 'required|string|max:5000',
