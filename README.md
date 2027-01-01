@@ -195,10 +195,16 @@ curl http://127.0.0.1:8000/api/tickets \
 
 ## Tests
 
-Tests run with SQLite in-memory (configured in `phpunit.xml`), so they do not require MySQL.
+By default, tests run with SQLite in-memory (configured in `phpunit.xml`), so they do not require MySQL.
 
 ```bash
 php artisan test
+```
+
+The CI runs the same tests against MySQL. To do that locally, create an empty `ticket_api_test` database (its tables are recreated on each run):
+
+```bash
+DB_CONNECTION=mysql DB_DATABASE=ticket_api_test vendor/bin/phpunit
 ```
 
 ## Postman
