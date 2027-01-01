@@ -108,4 +108,18 @@ class AuthTest extends TestCase
 
         $response->assertStatus(403);
     }
+
+    public function test_logged_in_user_can_switch_account_with_valid_credentials_only()
+    {
+        $agent = User::factory()->agent()->create();
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($agent);
+
+        $this->post('/login', ['email' => $admin->email, 'password' => 'wrong'])->assertSessionHasErrors('email');
+        $this->assertAuthenticatedAs($agent);
+
+        $this->post('/login', ['email' => $admin->email, 'password' => 'password'])->assertRedirect('/tickets');
+        $this->assertAuthenticatedAs($admin);
+        $this->get('/login')->assertRedirect('/');
+    }
 }
