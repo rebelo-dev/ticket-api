@@ -4,6 +4,8 @@ A small Laravel ticketing system built as a junior portfolio project. It include
 
 The UI is in **Portuguese (pt-PT)** by default, with a **PT/EN toggle**.
 
+**[Live demo](https://support-desk-r1qr.onrender.com)**: sign in with one of the demo buttons. It runs on a free plan, so the first visit can take about a minute to load, and the data resets when the app restarts.
+
 ## Screenshots
 
 **Kanban board**, as seen by an L1 agent:
