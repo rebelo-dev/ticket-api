@@ -9,9 +9,6 @@
                 <div class="d-grid gap-2">
                     @include('auth.demo-logins', ['buttonClass' => 'btn btn-outline-secondary w-100'])
                 </div>
-                <p class="text-muted small mt-3 mb-0">
-                    {{ __('Public demo board - no login required to browse.') }}
-                </p>
             </div>
         </div>
 

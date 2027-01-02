@@ -55,9 +55,9 @@ class Ticket extends Model
     }
 
     // List version of TicketPolicy::view(): keep both in sync.
-    public function scopeVisibleTo(Builder $query, ?User $user): void
+    public function scopeVisibleTo(Builder $query, User $user): void
     {
-        if (!$user || $user->isAdmin()) {
+        if ($user->isAdmin()) {
             return;
         }
 

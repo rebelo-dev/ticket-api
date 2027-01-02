@@ -11,9 +11,6 @@ Route::get('/lang/{locale}', function (string $locale) {
     return back();
 })->name('lang.switch');
 
-Route::get('/', [TicketController::class, 'board'])->name('home');
-Route::get('/tickets', [TicketController::class, 'board'])->name('tickets.index');
-
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
 });
@@ -22,6 +19,8 @@ Route::middleware('guest')->group(function () {
 Route::post('/login', [AuthController::class, 'login'])->name('login.submit');
 
 Route::middleware('auth')->group(function () {
+    Route::get('/', [TicketController::class, 'board'])->name('home');
+    Route::get('/tickets', [TicketController::class, 'board'])->name('tickets.index');
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
     Route::get('/tickets/create', [TicketController::class, 'create'])->name('tickets.create');
     Route::post('/tickets', [TicketController::class, 'store'])->name('tickets.store');
@@ -29,6 +28,5 @@ Route::middleware('auth')->group(function () {
     Route::post('/tickets/{ticket}/assume', [TicketController::class, 'assume'])->name('tickets.assume');
     Route::post('/tickets/{ticket}/escalate', [TicketController::class, 'escalate'])->name('tickets.escalate');
     Route::post('/tickets/{ticket}/comments', [TicketController::class, 'storeComment'])->name('tickets.comments.store');
+    Route::get('/tickets/{ticket}', [TicketController::class, 'show'])->whereNumber('ticket')->name('tickets.show');
 });
-
-Route::get('/tickets/{ticket}', [TicketController::class, 'show'])->whereNumber('ticket')->name('tickets.show');

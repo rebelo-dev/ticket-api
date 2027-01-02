@@ -7,10 +7,9 @@ use App\Models\User;
 
 class TicketPolicy
 {
-    // Guests can view tickets on the public web board; the API requires a token.
-    public function view(?User $user, Ticket $ticket): bool
+    public function view(User $user, Ticket $ticket): bool
     {
-        if (!$user || $user->isAdmin()) {
+        if ($user->isAdmin()) {
             return true;
         }
 

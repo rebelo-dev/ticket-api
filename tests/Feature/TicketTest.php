@@ -149,13 +149,14 @@ class TicketTest extends TestCase
         $this->assertSame('closed', $ticket->fresh()->status);
     }
 
-    public function test_requester_email_is_hidden_from_guests()
+    public function test_guests_are_redirected_to_login()
     {
         $ticket = Ticket::factory()->create();
 
-        $this->get('/')->assertOk()->assertDontSee($ticket->user->email);
-        $this->get("/tickets/{$ticket->id}")->assertOk()->assertDontSee($ticket->user->email);
-        $this->actingAs($ticket->user)->get("/tickets/{$ticket->id}")->assertSee($ticket->user->email);
+        $this->get('/')->assertRedirect('/login');
+        $this->get('/tickets')->assertRedirect('/login');
+        $this->get("/tickets/{$ticket->id}")->assertRedirect('/login');
+        $this->actingAs($ticket->user)->get('/')->assertOk()->assertSee($ticket->title);
     }
 
     public function test_user_cannot_assume_or_escalate()
@@ -209,7 +210,6 @@ class TicketTest extends TestCase
         $escalate = route('tickets.escalate', $ticket);
         $history = __('Assumption history');
 
-        $this->get("/tickets/{$ticket->id}")->assertOk()->assertDontSee($assume)->assertDontSee($history);
         $this->actingAs($ticket->user)->get("/tickets/{$ticket->id}")->assertOk()->assertDontSee($assume)->assertDontSee($history);
 
         $this->actingAs($agent)->get("/tickets/{$ticket->id}")->assertOk()->assertSee($assume)->assertSee($escalate)->assertSee($history);

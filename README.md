@@ -1,6 +1,6 @@
 # Ticket API / Support Desk
 
-A small Laravel ticketing system built as a junior portfolio project. It includes a **public kanban board** (Blade) and a **REST API** (Sanctum tokens) for managing support tickets, comments, roles, and basic ticket workflow.
+A small Laravel ticketing system built as a junior portfolio project. It includes a **kanban board** (Blade) and a **REST API** (Sanctum tokens) for managing support tickets, comments, roles, and basic ticket workflow.
 
 The UI is in **Portuguese (pt-PT)** by default, with a **PT/EN toggle**.
 
@@ -20,8 +20,8 @@ The UI is in **Portuguese (pt-PT)** by default, with a **PT/EN toggle**.
 
 ## What it does
 
-- Public **kanban board** home page (Open / In Progress / Closed) so anyone can browse tickets quickly.
-- Login required only for actions (create ticket, reply, assume, escalate, update). Includes one-click demo logins, also in the navbar to switch accounts without logging out.
+- **Kanban board** home page (Open / In Progress / Closed) showing the tickets each user has access to.
+- Login required. Includes one-click demo logins, also in the navbar to switch accounts without logging out.
 - Authentication (register/login/logout) with Laravel Sanctum for API clients.
 - Role-based access control: `user` (requester), `agent` (L1 support), `admin` (L2 support).
 - **L1/L2 workflow**: staff assume tickets, agents escalate them to L2, and every assumption is kept in a staff-only history.
@@ -155,7 +155,7 @@ Open: http://localhost:8090
 
 ## Web UI
 
-- `GET /` - public kanban board (tickets by status); logged-in users see the tickets they have access to
+- `GET /` - kanban board with the tickets the logged-in user has access to; guests are redirected to the login page
 - `GET /?assigned_to=me` - tickets assumed by the logged-in agent/admin
 - `GET /?assigned_to=unassigned` - open tickets the logged-in agent/admin can assume
 - `GET /login` - login page (with one-click demo accounts)

@@ -15,10 +15,10 @@ class TicketController extends Controller
         $user = $request->user();
         $query = Ticket::visibleTo($user)->with(['user', 'assignee'])->latest();
 
-        if ($user?->isStaff() && $request->query('assigned_to') === 'me') {
+        if ($user->isStaff() && $request->query('assigned_to') === 'me') {
             $query->where('assigned_to', $user->id);
         }
-        if ($user?->isStaff() && $request->query('assigned_to') === 'unassigned') {
+        if ($user->isStaff() && $request->query('assigned_to') === 'unassigned') {
             $query->availableTo($user);
         }
         if ($request->filled('support_level')) {

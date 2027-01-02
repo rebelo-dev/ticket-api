@@ -43,7 +43,9 @@
                 @endauth
             </div>
 
-            <a href="{{ route('tickets.create') }}" class="btn btn-primary btn-sm">{{ __('New ticket') }}</a>
+            @auth
+                <a href="{{ route('tickets.create') }}" class="btn btn-primary btn-sm">{{ __('New ticket') }}</a>
+            @endauth
 
             <div class="lang-switch small my-2 my-xl-0">
                 <a href="{{ route('lang.switch', 'pt') }}" class="{{ app()->getLocale() === 'pt' ? 'active' : 'inactive' }}">PT</a>
