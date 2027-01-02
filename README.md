@@ -131,6 +131,20 @@ php artisan serve
 
 Open: http://127.0.0.1:8000
 
+## Run with Docker
+
+No PHP or MySQL needed, only Docker:
+
+```bash
+cp .env.example .env
+docker compose run --rm --no-deps app php artisan key:generate --show
+# paste the key into APP_KEY in .env, then:
+docker compose up -d --build
+docker compose exec app php artisan migrate --seed --force
+```
+
+Open: http://localhost:8090
+
 ## Demo accounts (after seeding)
 
 | Role | Email | Password |

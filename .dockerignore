@@ -1,0 +1,9 @@
+.git
+.env
+vendor
+docs.md
+database/*.sqlite*
+bootstrap/cache/*.php
+storage/logs/*.log
+.DS_Store
+.phpunit.result.cache
